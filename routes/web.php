@@ -86,7 +86,6 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/location-list',                [OrganizationController::class, 'locationList'])->name('admin.location-list');
     Route::get('/get-location-form/{id}',       [OrganizationController::class, 'getLocation'])->name('admin.get-location-form');
     Route::POST('/location-delete/{id}',        [OrganizationController::class, 'deleteLocation'])->name('admin.location-delete');
-    Route::get('/organization/zero-stock-products', [OrganizationController::class, 'zeroStockProducts'])->name('admin.organization.zero-stock');
     Route::post('/organization/add-zero-stock-qty', [OrganizationController::class, 'addZeroStockQty'])->name('admin.organization.add-zero-stock');
 
     /**End Organization  Routes */

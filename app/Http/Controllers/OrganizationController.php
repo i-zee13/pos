@@ -236,69 +236,83 @@ class OrganizationController extends Controller
    }
 
    /**
-    * Products with zero or negative stock (sale create hides these).
-    */
-   public function zeroStockProducts(Request $request)
-   {
-      $q = trim((string) $request->get('q', ''));
-      $products = Product::query()
-         ->leftJoin('companies', 'companies.id', '=', 'products.company_id')
-         ->whereRaw('IFNULL(products.stock_balance, 0) <= 0')
-         ->when($q !== '', function ($query) use ($q) {
-            $query->where(function ($inner) use ($q) {
-               $inner->where('products.product_name', 'like', '%' . $q . '%')
-                  ->orWhere('products.id', $q);
-            });
-         })
-         ->orderBy('products.product_name')
-         ->select(
-            'products.id',
-            'products.product_name',
-            'products.company_id',
-            'products.stock_balance',
-            'products.sale_price',
-            'products.new_purchase_price',
-            'products.old_purchase_price',
-            'products.expiry_date',
-            'companies.company_name'
-         )
-         ->limit(500)
-         ->get();
-
-      return response()->json([
-         'status'   => 'success',
-         'products' => $products,
-      ]);
-   }
-
-   /**
-    * Add qty to a zero/minus stock product using existing stock helpers only.
-    * Does not create purchase invoices or touch sale/purchase flows.
+    * Bulk add qty to this tenant's products only.
+    * Default: zero/minus stock. Checkbox apply_all: entire tenant inventory.
     */
    public function addZeroStockQty(Request $request)
    {
+      $tenantId = current_tenant_id();
+      if ($tenantId === null) {
+         return response()->json([
+            'status' => 'error',
+            'msg'    => 'Tenant missing — stock update blocked.',
+         ], 403);
+      }
+
       $request->validate([
-         'product_id' => 'required|integer',
-         'qty'        => 'required|numeric|min:0.000001',
+         'qty'       => 'required|numeric|min:0.000001',
+         'apply_all' => 'nullable|boolean',
       ]);
 
-      $product = Product::find($request->product_id);
-      if (!$product) {
-         return response()->json([
-            'status' => 'error',
-            'msg'    => 'Product not found',
-         ], 404);
-      }
-
-      $current = (float) ($product->stock_balance ?? 0);
-      if ($current > 0) {
-         return response()->json([
-            'status' => 'error',
-            'msg'    => 'Product already has stock (' . $current . '). Refresh list.',
-         ], 422);
-      }
-
       $qty = (float) $request->qty;
+      $applyAll = filter_var($request->input('apply_all'), FILTER_VALIDATE_BOOLEAN);
+
+      $query = Product::query();
+      if (!$applyAll) {
+         $query->whereRaw('IFNULL(stock_balance, 0) <= 0');
+      }
+
+      $products = $query->orderBy('id')->get();
+      if ($products->isEmpty()) {
+         return response()->json([
+            'status' => 'success',
+            'msg'    => $applyAll ? 'Is tenant ki inventory mein koi product nahi.' : 'Koi zero/minus stock product nahi.',
+            'updated' => 0,
+            'tenant_id' => $tenantId,
+         ]);
+      }
+
+      $updated = 0;
+      $failed = 0;
+
+      try {
+         DB::beginTransaction();
+
+         foreach ($products as $product) {
+            try {
+               $this->addStockQtyToProduct($product, $qty);
+               $updated++;
+            } catch (\Throwable $e) {
+               $failed++;
+               throw $e;
+            }
+         }
+
+         DB::commit();
+      } catch (\Throwable $e) {
+         DB::rollBack();
+         return response()->json([
+            'status' => 'error',
+            'msg'    => 'Stock add failed: ' . $e->getMessage(),
+            'updated' => $updated,
+            'failed' => $failed,
+            'tenant_id' => $tenantId,
+         ], 500);
+      }
+
+      $scopeMsg = $applyAll ? 'tamam products' : 'zero/minus stock products';
+      return response()->json([
+         'status'    => 'success',
+         'msg'       => "Qty {$qty} apply ho gayi ({$scopeMsg}): {$updated} products. Tenant #{$tenantId} only.",
+         'updated'   => $updated,
+         'tenant_id' => $tenantId,
+         'apply_all' => $applyAll,
+      ]);
+   }
+
+   private function addStockQtyToProduct(Product $product, float $qty): void
+   {
+      $current = (float) ($product->stock_balance ?? 0);
       $purchasePrice = (float) ($product->new_purchase_price ?: $product->old_purchase_price ?: 0);
       $checkStock = VendorStock::where('product_id', $product->id)->orderBy('id', 'DESC')->first();
       $balance = $checkStock ? (float) $checkStock->balance : $current;
@@ -318,30 +332,11 @@ class OrganizationController extends Controller
       $line->sale_price = $product->sale_price;
       $line->expiry_date = $product->expiry_date;
 
-      try {
-         DB::beginTransaction();
-
-         $vStock = updateStock($line, $balance, $qty, 1, 'purchase', 1);
-         StockManagment($vStock->id, $line, $qty, 1);
-         Product::where('id', $product->id)->update([
-            'stock_balance' => $vStock->balance,
-         ]);
-         BatchWiseStockManagment($vStock->id, 0, $line, $qty, 1, 1, null);
-
-         DB::commit();
-      } catch (\Throwable $e) {
-         DB::rollBack();
-         return response()->json([
-            'status' => 'error',
-            'msg'    => 'Stock add failed: ' . $e->getMessage(),
-         ], 500);
-      }
-
-      return response()->json([
-         'status'        => 'success',
-         'msg'           => 'Stock added successfully',
-         'product_id'    => $product->id,
+      $vStock = updateStock($line, $balance, $qty, 1, 'purchase', 1);
+      StockManagment($vStock->id, $line, $qty, 1);
+      Product::where('id', $product->id)->update([
          'stock_balance' => $vStock->balance,
       ]);
+      BatchWiseStockManagment($vStock->id, 0, $line, $qty, 1, 1, null);
    }
 }
