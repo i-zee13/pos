@@ -3,31 +3,20 @@
         <h2>Zero / Minus <span> Stock Fix</span></h2>
     </div>
     <div class="body PT-15">
-        <p class="mb-15 text-muted" style="font-size:14px;">
-            Sale create par zero/minus stock products nahi dikhte.
-            Yahan qty enter karein — default sirf is tenant ke zero/minus products par apply hogi.
-            Checkbox on ho to isi tenant ki poori inventory par apply hogi. Doosre tenants affect nahi hote.
-        </p>
         <div class="row align-items-end">
             <div class="col-md-3 mb-15">
                 <label class="control-label mb-10">Add Qty *</label>
                 <input type="number" min="0.000001" step="any" id="bulk-stock-qty" class="form-control" placeholder="e.g. 10">
             </div>
             <div class="col-md-5 mb-15">
-                <div class="form-check" style="padding-top:28px;">
-                    <input class="form-check-input" type="checkbox" id="bulk-stock-apply-all">
-                    <label class="form-check-label" for="bulk-stock-apply-all">
-                        Tamam products par apply (poori inventory — is tenant only)
-                    </label>
-                </div>
+                <button type="button" class="btn btn-cancel" id="btn-apply-all-products" data-selected="0" style="margin-top:28px;">
+                    For all Products
+                </button>
             </div>
             <div class="col-md-4 mb-15">
                 <button type="button" class="btn btn-primary" id="btn-bulk-add-stock">Apply Stock Qty</button>
             </div>
         </div>
-        <p class="mb-0 text-muted" style="font-size:12px;">
-            Tenant: <code>{{ current_tenant_id() ?? '—' }}</code>
-        </p>
     </div>
 </div>
 
@@ -44,19 +33,33 @@ $(document).ready(function () {
         setTimeout(function () { $('#notifDiv').fadeOut(); }, 4500);
     }
 
+    function setApplyAllSelected(on) {
+        var $t = $('#btn-apply-all-products');
+        $t.attr('data-selected', on ? '1' : '0');
+        if (on) {
+            $t.removeClass('btn-cancel').addClass('btn-primary');
+        } else {
+            $t.removeClass('btn-primary').addClass('btn-cancel');
+        }
+    }
+
+    $('#btn-apply-all-products').on('click', function () {
+        setApplyAllSelected($(this).attr('data-selected') !== '1');
+    });
+
     $('#btn-bulk-add-stock').on('click', function () {
         var qty = parseFloat($('#bulk-stock-qty').val());
-        var applyAll = $('#bulk-stock-apply-all').is(':checked');
+        var applyAll = $('#btn-apply-all-products').attr('data-selected') === '1';
         var $btn = $(this);
 
         if (!qty || qty <= 0) {
-            notify('Valid qty enter karein', false);
+            notify('Please enter a valid quantity', false);
             return;
         }
 
         var confirmMsg = applyAll
-            ? 'Qty ' + qty + ' is tenant ki TAMAM products par add hogi. Continue?'
-            : 'Qty ' + qty + ' sirf zero/minus stock products par add hogi. Continue?';
+            ? 'Add qty ' + qty + ' to ALL products for this tenant?'
+            : 'Add qty ' + qty + ' to zero/minus stock products only?';
         if (!window.confirm(confirmMsg)) {
             return;
         }
@@ -75,7 +78,7 @@ $(document).ready(function () {
                 notify((res && res.msg) ? res.msg : 'Done', res && res.status === 'success');
                 if (res && res.status === 'success') {
                     $('#bulk-stock-qty').val('');
-                    $('#bulk-stock-apply-all').prop('checked', false);
+                    setApplyAllSelected(false);
                 }
                 $btn.prop('disabled', false).text('Apply Stock Qty');
             },
