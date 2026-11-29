@@ -57,13 +57,6 @@ $(document).ready(function () {
             return;
         }
 
-        var confirmMsg = applyAll
-            ? 'Add qty ' + qty + ' to ALL products for this tenant?'
-            : 'Add qty ' + qty + ' to zero/minus stock products only?';
-        if (!window.confirm(confirmMsg)) {
-            return;
-        }
-
         $btn.prop('disabled', true).text('Applying...');
         $.ajax({
             url: '{{ route("admin.organization.add-zero-stock") }}',
