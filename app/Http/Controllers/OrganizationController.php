@@ -266,7 +266,7 @@ class OrganizationController extends Controller
       if ($products->isEmpty()) {
          return response()->json([
             'status' => 'success',
-            'msg'    => $applyAll ? 'Is tenant ki inventory mein koi product nahi.' : 'Koi zero/minus stock product nahi.',
+            'msg'    => $applyAll ? 'No products found for this tenant.' : 'No zero/minus stock products found.',
             'updated' => 0,
             'tenant_id' => $tenantId,
          ]);
@@ -300,10 +300,10 @@ class OrganizationController extends Controller
          ], 500);
       }
 
-      $scopeMsg = $applyAll ? 'tamam products' : 'zero/minus stock products';
+      $scopeMsg = $applyAll ? 'all products' : 'zero/minus stock products';
       return response()->json([
          'status'    => 'success',
-         'msg'       => "Qty {$qty} apply ho gayi ({$scopeMsg}): {$updated} products. Tenant #{$tenantId} only.",
+         'msg'       => "Qty {$qty} applied to {$scopeMsg}: {$updated} products (tenant #{$tenantId}).",
          'updated'   => $updated,
          'tenant_id' => $tenantId,
          'apply_all' => $applyAll,
