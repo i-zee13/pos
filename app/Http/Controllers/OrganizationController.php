@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\PostalCode;
 use App\Models\Organization;
 use App\Models\OrganizationLocation;
+use App\Models\Product;
+use App\Models\VendorStock;
 use Illuminate\Http\Request;
 use DB;
 use Auth;
@@ -230,6 +232,116 @@ class OrganizationController extends Controller
          'status'    =>  'success',
          'msg'       =>  "Location has Deleted",
          'location'  =>  $location
+      ]);
+   }
+
+   /**
+    * Products with zero or negative stock (sale create hides these).
+    */
+   public function zeroStockProducts(Request $request)
+   {
+      $q = trim((string) $request->get('q', ''));
+      $products = Product::query()
+         ->leftJoin('companies', 'companies.id', '=', 'products.company_id')
+         ->whereRaw('IFNULL(products.stock_balance, 0) <= 0')
+         ->when($q !== '', function ($query) use ($q) {
+            $query->where(function ($inner) use ($q) {
+               $inner->where('products.product_name', 'like', '%' . $q . '%')
+                  ->orWhere('products.id', $q);
+            });
+         })
+         ->orderBy('products.product_name')
+         ->select(
+            'products.id',
+            'products.product_name',
+            'products.company_id',
+            'products.stock_balance',
+            'products.sale_price',
+            'products.new_purchase_price',
+            'products.old_purchase_price',
+            'products.expiry_date',
+            'companies.company_name'
+         )
+         ->limit(500)
+         ->get();
+
+      return response()->json([
+         'status'   => 'success',
+         'products' => $products,
+      ]);
+   }
+
+   /**
+    * Add qty to a zero/minus stock product using existing stock helpers only.
+    * Does not create purchase invoices or touch sale/purchase flows.
+    */
+   public function addZeroStockQty(Request $request)
+   {
+      $request->validate([
+         'product_id' => 'required|integer',
+         'qty'        => 'required|numeric|min:0.000001',
+      ]);
+
+      $product = Product::find($request->product_id);
+      if (!$product) {
+         return response()->json([
+            'status' => 'error',
+            'msg'    => 'Product not found',
+         ], 404);
+      }
+
+      $current = (float) ($product->stock_balance ?? 0);
+      if ($current > 0) {
+         return response()->json([
+            'status' => 'error',
+            'msg'    => 'Product already has stock (' . $current . '). Refresh list.',
+         ], 422);
+      }
+
+      $qty = (float) $request->qty;
+      $purchasePrice = (float) ($product->new_purchase_price ?: $product->old_purchase_price ?: 0);
+      $checkStock = VendorStock::where('product_id', $product->id)->orderBy('id', 'DESC')->first();
+      $balance = $checkStock ? (float) $checkStock->balance : $current;
+
+      $line = new \stdClass();
+      $line->id = 0;
+      $line->vendor_id = $checkStock->vendor_id ?? 0;
+      $line->customer_id = null;
+      $line->qty = $qty;
+      $line->invoice_no = 'STK-ADJ-' . date('YmdHis') . '-' . $product->id;
+      $line->company_id = (int) $product->company_id;
+      $line->product_id = (int) $product->id;
+      $line->created_at = date('Y-m-d H:i:s');
+      $line->purchase_price = $purchasePrice;
+      $line->purchased_total_amount = round($purchasePrice * $qty, 6);
+      $line->purchase_invoice_id = null;
+      $line->sale_price = $product->sale_price;
+      $line->expiry_date = $product->expiry_date;
+
+      try {
+         DB::beginTransaction();
+
+         $vStock = updateStock($line, $balance, $qty, 1, 'purchase', 1);
+         StockManagment($vStock->id, $line, $qty, 1);
+         Product::where('id', $product->id)->update([
+            'stock_balance' => $vStock->balance,
+         ]);
+         BatchWiseStockManagment($vStock->id, 0, $line, $qty, 1, 1, null);
+
+         DB::commit();
+      } catch (\Throwable $e) {
+         DB::rollBack();
+         return response()->json([
+            'status' => 'error',
+            'msg'    => 'Stock add failed: ' . $e->getMessage(),
+         ], 500);
+      }
+
+      return response()->json([
+         'status'        => 'success',
+         'msg'           => 'Stock added successfully',
+         'product_id'    => $product->id,
+         'stock_balance' => $vStock->balance,
       ]);
    }
 }
