@@ -317,6 +317,7 @@ class OrganizationController extends Controller
       $checkStock = VendorStock::where('product_id', $product->id)->orderBy('id', 'DESC')->first();
       $balance = $checkStock ? (float) $checkStock->balance : $current;
 
+      $saleAmount = round(((float) ($product->sale_price ?? 0)) * $qty, 6);
       $line = new \stdClass();
       $line->id = 0;
       $line->vendor_id = $checkStock->vendor_id ?? 0;
@@ -330,6 +331,11 @@ class OrganizationController extends Controller
       $line->purchased_total_amount = round($purchasePrice * $qty, 6);
       $line->purchase_invoice_id = null;
       $line->sale_price = $product->sale_price;
+      $line->sale_unit_price = $product->sale_price;
+      $line->sale_total_amount = $saleAmount;
+      $line->total_sale_amount = $saleAmount;
+      $line->return_total_amount = $saleAmount;
+      $line->product_unit_price = $purchasePrice;
       $line->expiry_date = $product->expiry_date;
 
       $vStock = updateStock($line, $balance, $qty, 1, 'purchase', 1);
