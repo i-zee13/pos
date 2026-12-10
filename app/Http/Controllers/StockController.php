@@ -150,6 +150,8 @@ class StockController extends Controller
         }
 
         if ($invoiceSaved) {
+            $selectedGodownId = $request->input('godown_id');
+            $shopGodownId = Godown::where('type', 'shop')->orderBy('id')->value('id');
             if (count($request->purchased_product_array) > 0) {
                 foreach ($request->purchased_product_array as $purchase_product) {
                     $flag = true;
