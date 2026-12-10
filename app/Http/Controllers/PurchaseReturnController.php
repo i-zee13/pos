@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\VendorLedger;
+use App\Models\Godown;
 use App\Models\Product;
 use App\Models\ProductPurchase;
 use App\Models\ProductReturns;
@@ -47,8 +48,8 @@ class PurchaseReturnController extends Controller
         $invoice_first_part  =   $parts[0];
         $current_date        =   Carbon::today()->toDateString();
         $products            =   Product::selectRaw('products.*, (SELECT purchase_price FROM products_purchases WHERE product_id = products.id LIMIT 1) as unit_price')
-                                            ->where('stock_balance', '>', 0)
                                             ->get();
+        $godowns             =   Godown::where('is_active', true)->orderBy('name')->get();
 
         $customers = Customer::where('customer_type', 1)
                                 // ->where(function ($query) {
@@ -60,7 +61,7 @@ class PurchaseReturnController extends Controller
                                 // })
                                 ->get();
 
-        return view('purchases.return.create', compact('customers', 'current_date', 'invoice_first_part', 'products', 'invoice_no'));
+        return view('purchases.return.create', compact('customers', 'current_date', 'invoice_first_part', 'products', 'invoice_no', 'godowns'));
     }
     public function store(Request $request)
     {
@@ -76,6 +77,7 @@ class PurchaseReturnController extends Controller
         $invoice->date                 = $request->invoice_date;
         $invoice->invoice_no           = $invoice_no;
         $invoice->invoice_type         = $request->invoice_type;
+        $invoice->godown_id            = $request->input('godown_id') ?: null;
         $invoice->customer_id          = $request->customer_id;
         if ($request->invoice_type == 1) {
             $invoice->paid_amount      = $request->amount_to_pay;
@@ -109,6 +111,7 @@ class PurchaseReturnController extends Controller
                         $purchased          =  new ProductReturns();
                     }
                     $purchased->purchase_price          = $purchase_product['purchased_price'];
+                    $purchased->godown_id               = $invoice->godown_id;
                     $purchased->purchase_return_invoice_id     = $invoice->id;
                     $purchased->product_id              = $purchase_product['product_id'];
                     $purchased->vendor_id               = $request->customer_id;
@@ -159,9 +162,11 @@ class PurchaseReturnController extends Controller
                             StockManagment($v_stock->id, $purchased, $change_qty_value, $In_out_status, 'purchase_return');
                             if ($v_stock->save()) {
                                 $purchased->vendor_stock_id = $v_stock->id;
-                                Product::where('id', $v_stock->product_id)->update([
-                                    'stock_balance' =>  $v_stock->balance,
-                                ]);
+                                $godownForReturn = $invoice->godown_id ?: Godown::where('type', 'shop')->orderBy('id')->value('id');
+                                $companyId = $purchased->company_id;
+                                if ($godownForReturn && $companyId) {
+                                    updateGodownStock($godownForReturn, $companyId, $purchased->product_id, $change_qty_value, $In_out_status);
+                                }
                             }
                             // Only delta qty when changed; was wrongly using full $purchased->qty outside flag
                             BatchWiseStockManagment($vs_id, $invoice->id, $purchased, $change_qty_value, $In_out_status, 3, $request->hidden_invoice_id);
@@ -282,7 +287,11 @@ class PurchaseReturnController extends Controller
             $sMgt            = StockManagment($v_stock->id, $vs,  $request->qty, 1, 'purchase-return'); 
             if ($v_stock) { 
                
-                Product::where('id', $sMgt->product_id)->update(['stock_balance' =>  $sMgt->balance]);
+                $godownForReturn = isset($product) && $product->godown_id ? $product->godown_id : (Godown::where('type', 'shop')->orderBy('id')->value('id'));
+                $companyId = isset($product) ? ($product->company_id ?? null) : ($sMgt->company_id ?? null);
+                if ($godownForReturn && $companyId) {
+                    updateGodownStock($godownForReturn, $companyId, $sMgt->product_id, $request->qty ?? ($product->qty ?? 0), 1);
+                }
                 $returnProduct->delete();
                 return response()->json([
                     'msg'       => 'product removed',
@@ -327,6 +336,7 @@ class PurchaseReturnController extends Controller
             ->selectRaw('products.*, (SELECT purchase_price FROM products_purchases WHERE product_id = products.id LIMIT 1) as unit_price')
             ->where('stock_balance', '>', 0)
             ->get();
+        $godowns            =     Godown::where('is_active', true)->orderBy('name')->get();
         $invoice            =     ReturnInvoice::where('id', $id)->first();
         $parts              =     explode('-', $invoice->invoice_no);
         $invoice_first_part =     $parts[0];
@@ -338,7 +348,7 @@ class PurchaseReturnController extends Controller
             ->where('purchase_return_invoice_id', $invoice->id)
             ->orderBy('id', 'DESC')->first();
         // dd($invoice->paid_amount);
-        return view('purchases.return.create', compact('invoice', 'customers', 'products', 'customers', 'get_vendor_ledger', 'invoice_first_part'));
+        return view('purchases.return.create', compact('invoice', 'customers', 'products', 'customers', 'get_vendor_ledger', 'invoice_first_part', 'godowns'));
     }
     public function getPurchaseReturnProduct($id)
     {
@@ -391,9 +401,11 @@ class PurchaseReturnController extends Controller
                     BatchWiseDeleteProduct($product->return_invoice_id, $product, $product->qty, 1, 5);
                     $sMgt = StockManagment($v_stock->id, $vs, $product->qty, 1, 'purchase-return');
                     if ($sMgt) {
-                        Product::where('id', $sMgt->product_id)->update([
-                            'stock_balance' =>  $sMgt->balance,
-                        ]); 
+                        $godownForReturn = $product->godown_id ?: Godown::where('type', 'shop')->orderBy('id')->value('id');
+                        $companyId = $product->company_id ?? $sMgt->company_id ?? null;
+                        if ($godownForReturn && $companyId) {
+                            updateGodownStock($godownForReturn, $companyId, $sMgt->product_id, $product->qty, 1);
+                        } 
                     }  
                     ProductReturns::where('purchase_return_invoice_id', $product->return_invoice_id)->where('product_id', $product->product_id)->where('qty', $product->qty)->delete();
                 }

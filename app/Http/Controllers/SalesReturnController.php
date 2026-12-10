@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\BatchStockMgt;
 use App\Models\Customer;
 use App\Models\CustomerLedger;
+use App\Models\Godown;
 use App\Models\Product;
 use App\Models\ProductReturns;
 use App\Models\SaleReturn;
@@ -157,9 +158,11 @@ class SalesReturnController extends Controller
 
 
                             if ($v_stock->save()) {
-                                Product::where('id', $v_stock->product_id)->update([
-                                    'stock_balance' =>  $v_stock->balance,
-                                ]);
+                                $shopGodownId = Godown::where('type', 'shop')->orderBy('id')->value('id');
+                                $companyId = $sale->company_id;
+                                if ($shopGodownId && $companyId) {
+                                    updateGodownStock($shopGodownId, $companyId, $sale->product_id, $change_qty_value, $In_out_status);
+                                }
                             }
                             // Only delta qty + correct IN/OUT; was wrongly always full qty as IN outside flag
                             BatchWiseStockManagment($vs_id, $invoice->id, $sale, $change_qty_value, $In_out_status, 4, $request->hidden_invoice_id);
@@ -288,7 +291,11 @@ class SalesReturnController extends Controller
             StockManagment($v_stock->id, $vs, $request->qty, 2, 'sale-return');
             if ($v_stock) { 
                 
-                Product::where('id', $v_stock->product_id)->update(['stock_balance' =>  $v_stock->balance]);
+                $shopGodownId = Godown::where('type', 'shop')->orderBy('id')->value('id');
+                $companyId = $vs->company_id ?? $v_stock->company_id ?? null;
+                if ($shopGodownId && $companyId) {
+                    updateGodownStock($shopGodownId, $companyId, $v_stock->product_id, $request->qty, 2);
+                }
                 $returnProduct->delete();
                 return response()->json([
                     'msg'       => 'product removed',
@@ -341,9 +348,11 @@ class SalesReturnController extends Controller
                     BatchWiseDeleteProduct($product->sale_return_invoice_id, $product, $product->qty, 2, 4);
                     StockManagment($v_stock->id, $vs, $product->qty, 2, 'sale-return');
                     if ($v_stock) {
-                        Product::where('id', $v_stock->product_id)->update([
-                            'stock_balance' =>  $v_stock->balance,
-                        ]);  
+                        $shopGodownId = Godown::where('type', 'shop')->orderBy('id')->value('id');
+                        $companyId = $vs->company_id ?? $v_stock->company_id ?? null;
+                        if ($shopGodownId && $companyId) {
+                            updateGodownStock($shopGodownId, $companyId, $v_stock->product_id, $product->qty, 2);
+                        }  
                     }
                     SaleReturnProduct::where('sale_return_invoice_id', $product->sale_return_invoice_id)
                     ->where('product_id', $product->product_id)->where('qty', $product->qty)

@@ -600,7 +600,7 @@
                 <input type="hidden" id="stock_products" value="{{ json_encode($products) }}">
                 <input type="hidden" id="vendors" value="{{ json_encode($customers) }}">
                 <div class="col-md-4 left-sidebox">
-                    <div class="sidebox-content text-white" style="background-color: #00216d">
+                    <div class="sidebox-content text-white" style="background-color: #152e4d">
                         <div class="CT_sec">
                             <h2 class="title pt-0 mb-2 border-bottom">Invoice <span>Details</span></h2>
                             <div class="col-md-12 PB-10">
@@ -644,6 +644,28 @@
                                                 </option>
                                                 @endforeach
                                             </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-wrap p-0">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <label class="font13 mb-5">Select Godown</label>
+                                        <div class="form-s2">
+                                            <select class="form-control formselect form_clear required" name="godown_id" id="godown_id">
+                                                <option value="">Select Godown</option>
+                                                @isset($godowns)
+                                                    @foreach($godowns as $godown)
+                                                        <option value="{{ $godown->id }}" {{ (isset($invoice) && $invoice->godown_id == $godown->id) ? 'selected' : '' }}>{{ $godown->name }} ({{ $godown->type }})</option>
+                                                    @endforeach
+                                                @endisset
+                                            </select>
+                                            @if(isset($invoice) && $invoice->godown_id)
+                                                <input type="hidden" id="current_godown_id" value="{{ $invoice->godown_id }}">
+                                            @else
+                                                <input type="hidden" id="current_godown_id" value="">
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
@@ -700,7 +722,7 @@
                         </div>
                         <style>
                             .ProductTable tbody tr:hover td {
-                                background: #00216d !important;
+                                background: #152e4d !important;
 
                                 color: white !important;
                             }
@@ -877,5 +899,6 @@
 </div>
 @endsection
 @push('js')
-<script src="{{ mix('js/custom/purchase_return.js') }}"></script>
+<script src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"></script>
+<script src="{{ asset('js/custom/purchase_return.js') }}"></script>
 @endpush

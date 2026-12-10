@@ -262,6 +262,36 @@
 
       <ul class="navbar-nav ">
         <li class="nav-item">
+          <a class="nav-link collapsed" href="#sidebarStockAllocation" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarStockAllocation">
+            <i class="fa fa-building" aria-hidden="true"></i> Godowns
+          </a>
+          <div class="collapse" id="sidebarStockAllocation">
+            <ul class="nav nav-sm flex-column">
+              <li class="nav-item">
+                <a href="{{ route('godowns.index') }}" class="nav-link ">
+                  <i class="fa fa-building" aria-hidden="true"></i>
+                  Godowns
+                </a>
+              </li>
+              <li class="nav-item">
+                <a href="{{ route('stock-transfers') }}" class="nav-link ">
+                  <i class="fa fa-random" aria-hidden="true"></i>
+                  Transfers List
+                </a>
+              </li>
+              <li class="nav-item">
+                <a href="{{ route('stock-transfers.create') }}" class="nav-link ">
+                  <i class="fa fa-plus" aria-hidden="true"></i>
+                  Add Transfer
+                </a>
+              </li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+
+      <ul class="navbar-nav ">
+        <li class="nav-item">
           <a class="nav-link collapsed" href="#salesStock" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="salesStock">
             <i class="fa fa-shopping-bag" aria-hidden="true"></i> Sales
           </a>
@@ -485,6 +515,12 @@
                 <a href="{{route('product-reports')}}" class="nav-link ">
                    <i class="fa fa-trello" aria-hidden="true"></i> 
                   Products
+                </a>
+              </li>
+              <li class="nav-item">
+                <a href="{{route('godown-ledger')}}" class="nav-link ">
+                   <i class="fa fa-building" aria-hidden="true"></i>
+                  Godowns
                 </a>
               </li>
             </ul>

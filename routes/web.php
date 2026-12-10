@@ -20,6 +20,8 @@ use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\SalesReturnController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\DatabaseBackupController;
+use App\Http\Controllers\GodownController;
+use App\Http\Controllers\StockTransferController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -158,6 +160,13 @@ Route::group(['middleware' => ['auth']], function () {
     Route::delete('/delete-purchase-invoice',           [StockController::class, 'deleteInvoice'])->name('delete-purchase-invoice');
     Route::get('/print-purchase-invoice/{invoice_id}/{customer_id}/{received_amount}', [StockController::class, 'printInvoice'])->name('print-purchase-invoice');
 
+    Route::get('/stock-transfers',                      [StockTransferController::class, 'index'])->name('stock-transfers');
+    Route::get('/stock-transfers/create',               [StockTransferController::class, 'create'])->name('stock-transfers.create');
+    Route::post('/stock-transfers',                     [StockTransferController::class, 'store'])->name('stock-transfers.store');
+    Route::get('/print-stock-transfer/{transfer_id}',   [StockTransferController::class, 'printInvoice'])->name('print-stock-transfer');
+    Route::get('/godown-products/{godown}',             [StockTransferController::class, 'products'])->name('godown-products');
+    Route::resource('/godowns', GodownController::class)->names('godowns');
+
     // Purchase Returns /
     Route::get('/get-customer-balance-products/{id}',           [PurchaseReturnController::class, 'getVendorBalance'])->name('get-customer-balance');
     Route::get('/add-return',                                   [PurchaseReturnController::class, 'create'])->name('purchase-return.create');
@@ -211,6 +220,9 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('/transaction-store',       [TransactionController::class, 'store'])->name('transaction-store');
     Route::post('/get-customer-transactions',   [TransactionController::class, 'getCustomerTransactions'])->name('getCustomerTransactions');
     Route::get('/vendor-ledgers',           [TransactionController::class, 'customerLedger'])->name('vendor-ledgers');
+    Route::get('/godown-ledger',            [LedgerDetailControlller::class, 'godownLedger'])->name('godown-ledger');
+    Route::post('/godown-ledger-list',      [LedgerDetailControlller::class, 'godownLedgerList'])->name('godown-ledger-list');
+
     Route::get('/customer-ledgers',         [TransactionController::class, 'customerLedger'])->name('customer-ledgers');
     Route::get('/print-transaction-invoice/{invoice_id}/{customer_id}/{operation}/{type}', [TransactionController::class, 'printInvoice'])->name('print-transaction-invoice');
     Route::get('/print-day-transactions/{ids}/{customer_id}/{operation}/{type}', [TransactionController::class, 'printDayTransactions'])->name('print-day-transactions');

@@ -4,6 +4,7 @@ use App\Models\AdminSaleClose;
 use App\Models\BatchStockMgt;
 use App\Models\Customer;
 use App\Models\CustomerLedger;
+use App\Models\GodownStock;
 use App\Models\Product;
 use App\Models\ProductReplacement;
 use App\Models\ProductReplacementInvoice;
@@ -1412,6 +1413,38 @@ function deleteProductFields($v, $sale, $type, $prod_type = null)
         $v->product_replacement_invoice_id  =  $sale->product_replacement_invoice_id;
     }
 }
+/**
+ * Update per-godown stock. Shop godown absolute-syncs products.stock_balance
+ * (saleable qty). Does not use +/- on products to avoid drift/minus.
+ */
+function updateGodownStock($godown_id, $company_id, $product_id, $stock_qty, $In_out_status = 1)
+{
+    if (!$godown_id || !$company_id || !$product_id || !$stock_qty) {
+        return null;
+    }
+
+    $record = GodownStock::firstOrNew([
+        'godown_id'  => $godown_id,
+        'company_id' => $company_id,
+        'product_id' => $product_id,
+    ]);
+
+    $current = (float) ($record->stock ?? 0);
+    $record->stock = $In_out_status == 2
+        ? $current - (float) $stock_qty
+        : $current + (float) $stock_qty;
+    $record->save();
+
+    $shopGodownId = \App\Models\Godown::where('type', 'shop')->orderBy('id')->value('id');
+    if ($shopGodownId && (int) $godown_id === (int) $shopGodownId) {
+        Product::where('id', $product_id)->update([
+            'stock_balance' => $record->stock,
+        ]);
+    }
+
+    return $record;
+}
+
 function StockManagment($vendor_stock_id, $purchase, $stock_qty, $In_out_status)
 {
  

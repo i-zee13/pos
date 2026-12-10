@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BatchStockMgt;
 use App\Models\Customer;
+use App\Models\Godown;
 use App\Models\Product;
 use App\Models\ProductPurchase;
 use App\Models\PurchaseInvoice;
@@ -24,7 +25,8 @@ class StockController extends Controller
         $invoice_first_part   = $parts[0];
         $current_date =   Carbon::today()->toDateString(); 
         $products     =   Product::get();
-        return view('purchases.add', compact('current_date', 'products', 'invoice_no', 'invoice_first_part'));
+        $godowns      =   Godown::where('is_active', true)->orderBy('name')->get();
+        return view('purchases.add', compact('current_date', 'products', 'invoice_no', 'invoice_first_part', 'godowns'));
     }
     public function getProduct(Request $request)
     {
@@ -118,6 +120,7 @@ class StockController extends Controller
         $invoice->product_net_total    = $request->product_net_total;
         $invoice->previous_receivable  = $request->previous_receivable;
         $invoice->is_editable          = 1;
+        $invoice->godown_id            = $request->input('godown_id') ?: null;
         $invoice->status               = $request->invoice_type;
         $invoice->description          = $request->description;
         $invoice->created_by           = Auth::id();
@@ -164,6 +167,7 @@ class StockController extends Controller
                         $purchased->purchase_price  = $purchase_product['old_price'];
                     }
 
+                    $purchased->godown_id               = $invoice->godown_id;
                     $purchased->purchase_invoice_id     = $invoice->id;
                     $purchased->product_id              = $purchase_product['product_id'];
                     $purchased->vendor_id               = $request->customer_id;
@@ -215,9 +219,16 @@ class StockController extends Controller
                             StockManagment($v_stock->id, $purchased, $change_qty_value, $In_out_status, 'purchase');
                             if ($v_stock->save()) {
                                 $purchased->vendor_stock_id = $v_stock->id;
-                                Product::where('id', $v_stock->product_id)->update([
-                                    'stock_balance' =>  $v_stock->balance,
-                                ]);
+                                $godownForStock = $selectedGodownId ?: $shopGodownId;
+                                if ($godownForStock && $purchased->company_id) {
+                                    updateGodownStock(
+                                        $godownForStock,
+                                        $purchased->company_id,
+                                        $purchased->product_id,
+                                        $change_qty_value,
+                                        $In_out_status
+                                    );
+                                }
                             }
                             // Only when qty actually changed (same as stock update)
                             BatchWiseStockManagment($vs_id, $invoice->id, $purchased, $change_qty_value, $In_out_status, 1, $request->hidden_invoice_id);
@@ -320,6 +331,7 @@ class StockController extends Controller
     }
     public function editPurchase($id)
     {
+        $godowns = Godown::where('is_active', true)->orderBy('name')->get();
 
         $customers          =     Customer::where('customer_type', 1)->select('id', 'customer_name', 'balance')->get();
         $products           =     Product::withoutTrashed()->get();
@@ -335,7 +347,7 @@ class StockController extends Controller
             ->where('purchase_invoice_id', $invoice->id)
             ->orderBy('id', 'DESC')->first();
         // dd($invoice->paid_amount);
-        return view('purchases.add', compact('invoice', 'customers', 'products', 'customers', 'get_vendor_ledger', 'invoice_first_part'));
+        return view('purchases.add', compact('invoice', 'customers', 'products', 'customers', 'get_vendor_ledger', 'invoice_first_part', 'godowns'));
     }
     public function getPurchaseProduct($id)
     {
@@ -412,9 +424,11 @@ class StockController extends Controller
                     BatchWiseDeleteProduct($product->purchase_invoice_id, $product, $product->qty, 2, 5);
                     StockManagment($v_stock->id, $prod,  $product->qty, 2);
                     if ($v_stock) {
-                        Product::where('id', $v_stock->product_id)->update([
-                            'stock_balance' =>  $v_stock->balance,
-                        ]);  
+                        $godownForStock = $product->godown_id ?: Godown::where('type', 'shop')->orderBy('id')->value('id');
+                        $companyId = $product->company_id ?: $prod->company_id;
+                        if ($godownForStock && $companyId) {
+                            updateGodownStock($godownForStock, $companyId, $product->product_id, $product->qty, 2);
+                        }
                     }
                     ProductPurchase::where('purchase_invoice_id', $product->purchase_invoice_id)->where('product_id', $product->product_id)->delete();
                 }  
@@ -443,8 +457,11 @@ class StockController extends Controller
             BatchWiseDeleteProduct('product-delete', $purchasedProduct, $request->qty,2, 5);
            $vs =  StockManagment($v_stock->id, $prod,  $request->qty, 2); 
             if ($v_stock) {
-               
-                Product::where('id', $v_stock->product_id)->update(['stock_balance' =>  $vs->balance]);
+                $godownForStock = $purchasedProduct->godown_id ?: Godown::where('type', 'shop')->orderBy('id')->value('id');
+                $companyId = $purchasedProduct->company_id ?: $prod->company_id;
+                if ($godownForStock && $companyId) {
+                    updateGodownStock($godownForStock, $companyId, $v_stock->product_id, $request->qty, 2);
+                }
                 $purchasedProduct->delete();
                 return response()->json([
                     'msg'       => 'product removed',
