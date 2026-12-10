@@ -26,32 +26,32 @@
     <link rel="stylesheet" href="{{asset('/assets/css/mapbox-gl.css')}}">
 
     <!-- Libs CSS -->
-    <link rel="stylesheet" href="{{asset('/assets/css/libs.bundle.css')}}">
+    <link rel="stylesheet" href="{{asset('/assets/css/libs.bundle.r2.css')}}">
     <!-- SC-CSS -->
     <link href="https://fonts.googleapis.com/css?family=Poppins:300,300i,400,400i,500,600,700,800" rel="stylesheet">
     <!-- <link rel="stylesheet" type="text/css" href="{{asset('/css/bootstrap.min.css?v=1.0')}}"> -->
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/datatables.min.css')}}" />
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/datatables.min.r2.css')}}" />
     <link href="{{asset('/vendor/fontawesome-free/css/all.min.css')}}" rel="stylesheet" type="text/css">
 
     <link rel='stylesheet' id='dokan-fontawesome-css' href='/fonts/font-awesome.min.css?ver=2.9.27' type='text/css' media='all' />
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/select2-bootstrap4.css')}}">
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/select2.min.css')}}">
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/dropify.min.css')}}" />
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/dropzone.css')}}" />
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/datepicker.css?v=1.1')}}" />
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/select2-bootstrap4.r2.css')}}">
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/select2.min.r2.css')}}">
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/dropify.min.r2.css')}}" />
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/dropzone.r2.css')}}" />
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/datepicker.r2.css')}}" />
     <!-- <link rel="stylesheet" type="text/css" href="{{asset('/css/timepicker.css?v=1.1')}}" /> -->
     <!-- Theme CSS -->
-    <link rel="stylesheet" href="{{asset('/assets/css/theme.bundle.css')}}" id="stylesheetLight">
-    <link rel="stylesheet" href="{{asset('/assets/css/theme-dark.bundle.css')}}" id="stylesheetDark" disabled="">
+    <link rel="stylesheet" href="{{asset('/assets/css/theme.bundle.r2.css')}}" id="stylesheetLight">
+    <link rel="stylesheet" href="{{asset('/assets/css/theme-dark.bundle.r2.css')}}" id="stylesheetDark" disabled="">
     <!-- <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css')}}"> -->
-  <link href="{{asset('/css/wizard.css')}}" rel="stylesheet" type="text/css" />
-    <link href="{{asset('/css/jquery.steps.css')}}" rel="stylesheet">
-    <link rel="stylesheet" href="{{asset('/css/selectize.css')}}">
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/style.css?v=7.6')}}">
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/menu.css?v=6.6')}}" />
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/product.css?v=8.4')}}" />
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/invoice-responsive.css?v=1.0')}}" />
-    <link rel="stylesheet" type="text/css" href="{{asset('/css/jquery.mCustomScrollbar.css')}}" />
+  <link href="{{asset('/css/wizard.r2.css')}}" rel="stylesheet" type="text/css" />
+    <link href="{{asset('/css/jquery.steps.r2.css')}}" rel="stylesheet">
+    <link rel="stylesheet" href="{{asset('/css/selectize.r2.css')}}">
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/style.r2.css')}}">
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/menu.r2.css')}}" />
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/product.r2.css')}}" />
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/invoice-responsive.r2.css')}}" />
+    <link rel="stylesheet" type="text/css" href="{{asset('/css/jquery.mCustomScrollbar.r2.css')}}" />
     <link rel="stylesheet" href="{{asset('/css/animate.css')}}">
     <script src="{{asset('/js/moment.js')}}"></script>
     <style>
@@ -563,10 +563,10 @@
             });
     </script>
     <!-- Vendor JS -->
-    <script src="{{asset('/assets/js/vendor.bundle.js')}}"></script>
+    <script src="{{asset('/assets/js/vendor.bundle.r2.js')}}"></script>
 
     <!-- Theme JS -->
-    <script src="{{asset('/assets/js/theme.bundle.js')}}"></script><input type="file" multiple="multiple" class="dz-hidden-input" tabindex="-1" style="visibility: hidden; position: absolute; top: 0px; left: 0px; height: 0px; width: 0px;">
+    <script src="{{asset('/assets/js/theme.bundle.r2.js')}}"></script><input type="file" multiple="multiple" class="dz-hidden-input" tabindex="-1" style="visibility: hidden; position: absolute; top: 0px; left: 0px; height: 0px; width: 0px;">
     @stack('js')
 
     <script>
