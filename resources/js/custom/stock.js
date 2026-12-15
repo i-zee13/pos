@@ -619,11 +619,12 @@ function getGodowns() {
     if (!$('#godown_id').length) {
         return;
     }
-    $("#godown_id").empty();
     $.ajax({
         url: `/godowns`,
         type: 'get',
+        dataType: 'json',
         success: function (response) {
+            $("#godown_id").empty();
             $("#godown_id").append(`<option value="">Select Godown</option>`);
             if (response.godowns) {
                 response.godowns.forEach(function (g) {
@@ -634,6 +635,9 @@ function getGodowns() {
             }
             if (godown_id) {
                 $("#godown_id").val(godown_id);
+            }
+            if ($('#godown_id').hasClass('select2-hidden-accessible')) {
+                $('#godown_id').trigger('change.select2');
             }
         }
     });

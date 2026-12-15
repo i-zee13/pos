@@ -9,8 +9,8 @@ class GodownController extends Controller
 {
     public function index()
     {
-        // If the request expects JSON (AJAX), return data only
-        if (request()->wantsJson()) {
+        // AJAX / JSON clients (purchase stock.js, stock transfer, etc.)
+        if (request()->ajax() || request()->wantsJson()) {
             $godowns = Godown::orderBy('id')->get();
             return response()->json(['godowns' => $godowns]);
         }

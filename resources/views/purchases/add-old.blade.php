@@ -655,6 +655,6 @@
 <script>
   var clients = JSON.parse('{!! json_encode($customers)  !!}');
 </script>
-<script src="{{asset('js/custom/stock.r4.js')}}"> </script>
+<script src="{{asset('js/custom/stock.r5.js')}}"> </script>
 
 @endpush

@@ -1019,6 +1019,6 @@
 @push('js')
 <script> 
 </script>
-<script src="{{asset('js/custom/stock.r4.js')}}"> </script>
+<script src="{{asset('js/custom/stock.r5.js')}}"> </script>
 
 @endpush
