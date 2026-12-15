@@ -27,8 +27,8 @@ $('.search-btn').on('click', function () {
         }, 3000);
         return
     }
-    if ($('.vendor_id').val() == 0) {
-        $('#notifDiv').fadeIn().css('background', 'red').text('Please Select Vendor First.');
+    if (!$('.product_id').val()) {
+        $('#notifDiv').fadeIn().css('background', 'red').text('Please Select Product First.');
 
         setTimeout(() => {
             $('#notifDiv').fadeOut();
@@ -58,8 +58,8 @@ $('.search-btn').on('click', function () {
                             <th hidden>Invoice #</th>
                             <th >Invoice #</th>
                             <th>Date</th>
-                            <th>Invoice #</th> 
-                            <th>Name</>
+                            <th>Type</th> 
+                            <th>Name</th>
                             <th>IN</th> 
                             <th>OUT</th> 
                             <th>Balance</th>
@@ -88,8 +88,12 @@ $('.search-btn').on('click', function () {
                 var inv_id = '';
                 var flag = false;
                 trx_inv = false;
-                totalCR += parseFloat(element['cr']) || 0;
-                totalDR += parseFloat(element['dr']) || 0;
+                var rowQty = parseFloat(element['p_qty']) || 0;
+                if (parseInt(element['p_status'], 10) === 1) {
+                    totalDR += rowQty;
+                } else if (parseInt(element['p_status'], 10) === 2) {
+                    totalCR += rowQty;
+                }
                 if (element['sale_invoice_id'] != null && element['sale_invoice_id'] != 0) {
                     label = 'Sale Inv';
                     inv_id = element['sale_invoice_id'];
@@ -216,7 +220,7 @@ $(document).on('click', '.btn-detail', function (event) {
 
 });
 $('.reset-btn').on('click', function () {
-    $('.vendor_id').val('').trigger('change');
+    $('.product_id').val('').trigger('change');
     $('#search-form')[0].reset();
 })
 
@@ -231,9 +235,7 @@ function tableHtml(element, inv_id, formattedDate, label) {
    <td >${element.p_id}</td>
    <td>${formattedDate}</td> 
    <td style="font-weight:bold">${label} ${element.transaction_type == 5 ? '<span class="TS-delete">Deleted</span>': ''} </td> 
-   <td>${element.customer_name}</td> 
-    
-   ${element.p_status} 
+   <td>${element.customer_name}</td>
    <td style="color:${element.p_status ==  1 ? 'green'  : 'red' };font-family: 'Rationale', sans-serif !important;font-size: 18px;">${element.p_status == 1 ? element.p_qty : '-'} </td>
    <td style="color:${element.p_status ==  1 ? 'green'  : 'red' };font-family: 'Rationale', sans-serif !important;font-size: 18px;">${element.p_status == 2 ? element.p_qty : '-'} </td>
    <td style="font-family: 'Rationale', sans-serif !important;font-size: 18px;">${element.p_balance} <i  class=" ${element.p_status == 1 ? 'fa fa-arrow-up text-success' : 'fa fa-arrow-down text-danger'}"></i></td>

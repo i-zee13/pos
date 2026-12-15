@@ -23,6 +23,13 @@ use Illuminate\Support\Facades\Schema;
 use Stevebauman\Location\Facades\Location;
 
 
+if (!function_exists('round_qty')) {
+    function round_qty($value)
+    {
+        return round((float) $value, 6);
+    }
+}
+
 if (!function_exists('current_tenant_id')) {
     /**
      * Resolve the tenant_id of the currently logged-in user.
@@ -1429,16 +1436,17 @@ function updateGodownStock($godown_id, $company_id, $product_id, $stock_qty, $In
         'product_id' => $product_id,
     ]);
 
-    $current = (float) ($record->stock ?? 0);
-    $record->stock = $In_out_status == 2
+    $current = (float) ($record->getAttributes()['stock'] ?? 0);
+    $newStock = $In_out_status == 2
         ? $current - (float) $stock_qty
         : $current + (float) $stock_qty;
+    $record->stock = $newStock;
     $record->save();
 
     $shopGodownId = \App\Models\Godown::where('type', 'shop')->orderBy('id')->value('id');
     if ($shopGodownId && (int) $godown_id === (int) $shopGodownId) {
         Product::where('id', $product_id)->update([
-            'stock_balance' => $record->stock,
+            'stock_balance' => round_qty($newStock),
         ]);
     }
 

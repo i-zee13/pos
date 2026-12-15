@@ -21,12 +21,12 @@ class GodownStock extends Model
 
     public function getStockAttribute($value)
     {
-        return round_qty($value ?? 0);
+        return \round_qty($value ?? 0);
     }
 
     public function setStockAttribute($value): void
     {
-        $this->attributes['stock'] = round_qty($value ?? 0);
+        $this->attributes['stock'] = \round_qty($value ?? 0);
     }
 }
 
