@@ -913,6 +913,6 @@
 @push('js')
 <script> 
 </script>
-<script src="{{mix('js/custom/stock.js')}}"> </script>
+<script src="{{asset('js/custom/stock.r4.js')}}"> </script>
 
 @endpush
