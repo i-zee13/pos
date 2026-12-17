@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\VendorLedger;
 use App\Models\Godown;
+use App\Models\GodownStock;
 use App\Models\Product;
 use App\Models\ProductPurchase;
 use App\Models\ProductReturns;
@@ -47,8 +48,8 @@ class PurchaseReturnController extends Controller
         $parts               =   explode('-', $invoice_no);
         $invoice_first_part  =   $parts[0];
         $current_date        =   Carbon::today()->toDateString();
-        $products            =   Product::selectRaw('products.*, (SELECT purchase_price FROM products_purchases WHERE product_id = products.id LIMIT 1) as unit_price')
-                                            ->get();
+        // Products load from selected godown via AJAX (godowns_stocks), not shop stock_balance.
+        $products            =   collect([]);
         $godowns             =   Godown::where('is_active', true)->orderBy('name')->get();
 
         $customers = Customer::where('customer_type', 1)
@@ -63,8 +64,56 @@ class PurchaseReturnController extends Controller
 
         return view('purchases.return.create', compact('customers', 'current_date', 'invoice_first_part', 'products', 'invoice_no', 'godowns'));
     }
+
+    /**
+     * Products available in the selected warehouse for purchase return.
+     * Ledger (vendor_stocks) stays global; this list is godown-layer stock only.
+     */
+    public function productsByGodown($godownId)
+    {
+        $godownId = (int) $godownId;
+        if ($godownId <= 0) {
+            return response()->json(['products' => []]);
+        }
+
+        $tenantId = current_tenant_id();
+        $products = GodownStock::withoutGlobalScope('tenant')
+            ->where('godowns_stocks.godown_id', $godownId)
+            ->where('godowns_stocks.stock', '>', 0)
+            ->join('products', 'products.id', '=', 'godowns_stocks.product_id')
+            ->whereNull('products.deleted_at')
+            ->when($tenantId !== null, function ($q) use ($tenantId) {
+                $q->where('products.tenant_id', $tenantId);
+            })
+            ->select(
+                'products.id',
+                'products.product_name',
+                'products.barcode',
+                'products.sale_price',
+                'products.new_purchase_price',
+                'products.old_purchase_price',
+                'products.expiry_date',
+                'products.company_id',
+                'godowns_stocks.stock as stock_balance'
+            )
+            ->orderBy('products.product_name')
+            ->get();
+
+        return response()->json([
+            'status'   => 'success',
+            'products' => $products,
+        ]);
+    }
+
     public function store(Request $request)
     {
+        $godownId = $request->input('godown_id');
+        if (!$godownId) {
+            return response()->json([
+                'msg'    => 'Please select Godown first.',
+                'status' => 'failed',
+            ], 422);
+        }
 
         if ($request->hidden_invoice_id) {
             $invoice = ReturnInvoice::where('id', $request->hidden_invoice_id)->first();
@@ -77,7 +126,7 @@ class PurchaseReturnController extends Controller
         $invoice->date                 = $request->invoice_date;
         $invoice->invoice_no           = $invoice_no;
         $invoice->invoice_type         = $request->invoice_type;
-        $invoice->godown_id            = $request->input('godown_id') ?: null;
+        $invoice->godown_id            = $godownId;
         $invoice->customer_id          = $request->customer_id;
         if ($request->invoice_type == 1) {
             $invoice->paid_amount      = $request->amount_to_pay;
@@ -156,16 +205,28 @@ class PurchaseReturnController extends Controller
                                 'actual_qty' => 0,
                                 'actual_status' => 0
                             ]);
+                            // Guard: cannot return more than selected godown stock (ledger is separate).
+                            if ((int) $In_out_status === 2) {
+                                $godownAvail = (float) GodownStock::where('godown_id', $invoice->godown_id)
+                                    ->where('product_id', $purchased->product_id)
+                                    ->value('stock');
+                                if ($change_qty_value > $godownAvail) {
+                                    return response()->json([
+                                        'msg'    => 'Insufficient stock in selected godown for product #' . $purchased->product_id,
+                                        'status' => 'failed',
+                                    ], 422);
+                                }
+                            }
+
                             $purchased->vendor_id  =  $invoice->customer_id;
                             $v_stock    = updateStock($purchased, $balance, $change_qty_value, $In_out_status, 'purchase_return', 3);
                             $vs_id      = $v_stock->id;
                             StockManagment($v_stock->id, $purchased, $change_qty_value, $In_out_status, 'purchase_return');
                             if ($v_stock->save()) {
                                 $purchased->vendor_stock_id = $v_stock->id;
-                                $godownForReturn = $invoice->godown_id ?: Godown::where('type', 'shop')->orderBy('id')->value('id');
                                 $companyId = $purchased->company_id;
-                                if ($godownForReturn && $companyId) {
-                                    updateGodownStock($godownForReturn, $companyId, $purchased->product_id, $change_qty_value, $In_out_status);
+                                if ($invoice->godown_id && $companyId) {
+                                    updateGodownStock($invoice->godown_id, $companyId, $purchased->product_id, $change_qty_value, $In_out_status);
                                 }
                             }
                             // Only delta qty when changed; was wrongly using full $purchased->qty outside flag
@@ -285,12 +346,14 @@ class PurchaseReturnController extends Controller
             $v_stock        = updateStock($vs, $balance,$request->qty, 1,'purchase-return', 5);
             BatchWiseDeleteProduct('delete-product',$returnProduct, $request->qty, 1, 5);
             $sMgt            = StockManagment($v_stock->id, $vs,  $request->qty, 1, 'purchase-return'); 
-            if ($v_stock) { 
-               
-                $godownForReturn = isset($product) && $product->godown_id ? $product->godown_id : (Godown::where('type', 'shop')->orderBy('id')->value('id'));
-                $companyId = isset($product) ? ($product->company_id ?? null) : ($sMgt->company_id ?? null);
+            if ($v_stock) {
+                $invoiceGodownId = ReturnInvoice::where('id', $request->return_invoice_id)->value('godown_id');
+                $godownForReturn = ($returnProduct->godown_id ?? null)
+                    ?: $invoiceGodownId
+                    ?: Godown::where('type', 'shop')->orderBy('id')->value('id');
+                $companyId = $returnProduct->company_id ?? ($sMgt->company_id ?? null);
                 if ($godownForReturn && $companyId) {
-                    updateGodownStock($godownForReturn, $companyId, $sMgt->product_id, $request->qty ?? ($product->qty ?? 0), 1);
+                    updateGodownStock($godownForReturn, $companyId, $sMgt->product_id, $request->qty ?? ($returnProduct->qty ?? 0), 1);
                 }
                 $returnProduct->delete();
                 return response()->json([
@@ -331,11 +394,7 @@ class PurchaseReturnController extends Controller
     {
 
         $customers          =     Customer::where('customer_type', 1)->select('id', 'customer_name', 'balance')->get();
-        // Same as sale / purchase-return create: only products with stock > 0
-        $products           =     Product::withoutTrashed()
-            ->selectRaw('products.*, (SELECT purchase_price FROM products_purchases WHERE product_id = products.id LIMIT 1) as unit_price')
-            ->where('stock_balance', '>', 0)
-            ->get();
+        $products           =     collect([]);
         $godowns            =     Godown::where('is_active', true)->orderBy('name')->get();
         $invoice            =     ReturnInvoice::where('id', $id)->first();
         $parts              =     explode('-', $invoice->invoice_no);
@@ -352,12 +411,25 @@ class PurchaseReturnController extends Controller
     }
     public function getPurchaseReturnProduct($id)
     {
+        $invoice = ReturnInvoice::where('id', $id)->first();
+        $godownId = $invoice->godown_id ?? null;
 
-        $products       =   ProductReturns::where('products_returns.purchase_return_invoice_id', $id)
+        $products = ProductReturns::where('products_returns.purchase_return_invoice_id', $id)
             ->selectRaw('products_returns.*,
-                                    (SELECT product_name FROM products WHERE id=products_returns.product_id) as product_name,
-                                    (SELECT IFNULL(new_purchase_price,old_purchase_price)  FROM products WHERE id=products_returns.product_id) as purchase_price,
-                                    (SELECT stock_balance FROM products WHERE id=products_returns.product_id) as stock_in_hand')->get();
+                (SELECT product_name FROM products WHERE id=products_returns.product_id) as product_name,
+                (SELECT IFNULL(new_purchase_price,old_purchase_price) FROM products WHERE id=products_returns.product_id) as purchase_price')
+            ->get()
+            ->map(function ($row) use ($godownId) {
+                $godownStock = 0;
+                if ($godownId) {
+                    $godownStock = (float) GodownStock::where('godown_id', $godownId)
+                        ->where('product_id', $row->product_id)
+                        ->value('stock');
+                }
+                // Available for edit = remaining godown stock + this line's qty already reserved.
+                $row->stock_in_hand = $godownStock + (float) $row->qty;
+                return $row;
+            });
 
         return response()->json([
             'msg'       => 'Vendor Fetched',

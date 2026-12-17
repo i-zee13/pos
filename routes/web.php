@@ -171,6 +171,7 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/get-customer-balance-products/{id}',           [PurchaseReturnController::class, 'getVendorBalance'])->name('get-customer-balance');
     Route::get('/add-return',                                   [PurchaseReturnController::class, 'create'])->name('purchase-return.create');
     Route::get('/purchase-returns',                             [PurchaseReturnController::class, 'list'])->name('purchase-return.index');
+    Route::get('/purchase-return-godown-products/{godown}',     [PurchaseReturnController::class, 'productsByGodown'])->name('purchase-return.godown-products');
     Route::post('/add-purchase-return-invoice',                 [PurchaseReturnController::class, 'store'])->name('purchase-return.store');
     Route::get('/get-vendor-balance-for-purchase-return/{id}',  [PurchaseReturnController::class, 'getVendorBalnce'])->name('purchase-return.get-vendor-balance');
     Route::delete('/delete-product-from-purchase-return',       [PurchaseReturnController::class, 'deleteProduct'])->name('purchase-return.delete-product');

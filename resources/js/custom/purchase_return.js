@@ -22,13 +22,14 @@ var expiry_date = '';
 let retail_price = '';
 var p_price = '';
 let stock_in_hand = '';
-let stock_products = '';
+let stock_products = [];
 let customer_ledger = '';
 let existing_product_ids = [];
 let service_charges = 0;
 let invoice_discount = 0;
 let data_variable = '';
 let grand_total = 0;
+let selected_godown_id = 0;
 
 $(document).ready(function () {
 
@@ -39,10 +40,19 @@ $(document).ready(function () {
         $('#tblLoader').hide();
     }
     $('#bar-code').focus();
-    stock_products = JSON.parse($('#stock_products').val());
+    try {
+        stock_products = JSON.parse($('#stock_products').val() || '[]') || [];
+    } catch (e) {
+        stock_products = [];
+    }
     customer_ledger = JSON.parse($('#customer_ledger').val());
     vendors = JSON.parse($('#vendors').val());
-    getProducts();
+    selected_godown_id = parseInt($('#current_godown_id').val() || $('#godown_id').val() || 0, 10) || 0;
+    if (selected_godown_id) {
+        loadGodownProducts(selected_godown_id);
+    } else {
+        getProducts();
+    }
     $('.display').show();
     if (segments[3] == 'purchase-return-edit') {
         customer_id = $('#curren_customer_id').val();
@@ -89,6 +99,11 @@ $(document).ready(function () {
     $('.new_form_field').addClass('required_client');
 })
 $('#add-product').on('click', function () {
+    if (!$('#godown_id').val()) {
+        $('#notifDiv').fadeIn().css('background', 'red').text('Please select Godown first');
+        setTimeout(() => { $('#notifDiv').fadeOut(); }, 3000);
+        return;
+    }
     var is_in_array = returns_product_array.filter(x => x.product_id == data_variable);
 
     if (is_in_array.length > 0) {
@@ -300,7 +315,7 @@ $(document).on('focusout', '.bar-code', function () {
     $('#amount').val('');
     if (data_variable != '') {
         var filter_product = product_list.filter(x => {
-            const barcodeArray = x.barcode.split(',');
+            const barcodeArray = (x.barcode || '').toString().split(',');
             return barcodeArray.includes(data_variable) || x.id == data_variable;
         });
         if (filter_product.length > 0) {
@@ -374,6 +389,11 @@ function saleSave(current_action, type) {
         setTimeout(() => {
             $('#notifDiv').fadeOut();
         }, 3000);
+        return;
+    }
+    if (!$('#godown_id').val()) {
+        $('#notifDiv').fadeIn().css('background', 'red').text('Please select Godown first (*)');
+        setTimeout(() => { $('#notifDiv').fadeOut(); }, 3000);
         return;
     }
     if (dirty) {
@@ -609,14 +629,56 @@ function getProducts() {
     $("#products").append(`<option value="0">Select Product</option>`)
     product_list = [];
     (stock_products || []).forEach(data => {
-        // Same as sale: only load products with stock > 0
+        // Purchase return: only products with stock in the selected godown.
         if ((parseFloat(data.stock_balance) || 0) <= 0) {
             return;
         }
-        $("#products").append(`<option value="${data.id}" data-name="${data.product_name}" data-qty="${data.qty}">${data.id}-${data.product_name}</option>`)
+        $("#products").append(`<option value="${data.id}" data-name="${data.product_name}" data-qty="${data.stock_balance}">${data.id}-${data.product_name}</option>`)
         product_list.push(data);
     });
+    if ($('#products').hasClass('select2-hidden-accessible')) {
+        $('#products').trigger('change.select2');
+    }
 }
+
+function loadGodownProducts(godownId) {
+    selected_godown_id = parseInt(godownId, 10) || 0;
+    if (!selected_godown_id) {
+        stock_products = [];
+        getProducts();
+        return;
+    }
+    $.ajax({
+        url: '/purchase-return-godown-products/' + selected_godown_id,
+        type: 'get',
+        dataType: 'json',
+        success: function (response) {
+            stock_products = response.products || [];
+            getProducts();
+        },
+        error: function () {
+            stock_products = [];
+            getProducts();
+            $('#notifDiv').fadeIn().css('background', 'red').text('Could not load godown stock');
+            setTimeout(() => { $('#notifDiv').fadeOut(); }, 3000);
+        }
+    });
+}
+
+$(document).on('change', '#godown_id', function () {
+    var nextGodown = parseInt($(this).val(), 10) || 0;
+    if (returns_product_array.length > 0 && nextGodown !== selected_godown_id) {
+        if (!confirm('Changing godown will clear added products. Continue?')) {
+            $(this).val(selected_godown_id || '');
+            return;
+        }
+        returns_product_array = [];
+        existing_product_ids = [];
+        $('#designationsTable tbody').empty();
+        grandSum(previous_payable, service_charges);
+    }
+    loadGodownProducts(nextGodown);
+});
 
 function getvendors() {
 

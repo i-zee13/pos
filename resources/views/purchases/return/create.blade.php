@@ -900,5 +900,5 @@
 @endsection
 @push('js')
 <script src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"></script>
-<script src="{{ asset('js/custom/purchase_return.js') }}"></script>
+<script src="{{ asset('js/custom/purchase_return.r2.js') }}"></script>
 @endpush
