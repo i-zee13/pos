@@ -202,5 +202,5 @@
 </div>
 @endsection
 @push('js')
-<script src="{{asset('js/custom/godown_report.r2.js') }}"></script>
+<script src="{{asset('js/custom/godown_report.r3.js') }}"></script>
 @endpush

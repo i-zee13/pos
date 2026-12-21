@@ -23,6 +23,70 @@ class LedgerDetailControlller extends Controller
       return view('reports.godown', compact('products', 'companies', 'godowns', 'ledger_for'));
    }
 
+   public function godownLedgerProducts(Request $request)
+   {
+      $godownId = (int) $request->godown_id;
+      if ($godownId <= 0) {
+         $products = Product::select('id', 'product_name')->orderBy('id')->get();
+         return response()->json(['status' => 'success', 'products' => $products]);
+      }
+
+      $shopGodownId = (int) (Godown::where('type', 'shop')->orderBy('id')->value('id') ?: 0);
+      $tenantId = current_tenant_id();
+
+      $ids = DB::select("
+         SELECT DISTINCT product_id FROM (
+            SELECT pp.product_id
+            FROM products_purchases pp
+            JOIN purchase_invoices pi ON pi.id = pp.purchase_invoice_id
+            WHERE pp.deleted_at IS NULL AND pi.deleted_at IS NULL
+              AND COALESCE(pp.godown_id, pi.godown_id, {$shopGodownId}) = {$godownId}
+              ".($tenantId !== null ? ' AND pp.tenant_id = '.(int) $tenantId : '')."
+
+            UNION
+            SELECT prtn.product_id
+            FROM products_returns prtn
+            JOIN purchase_return_invoices pri ON pri.id = prtn.purchase_return_invoice_id
+            WHERE prtn.deleted_at IS NULL AND pri.deleted_at IS NULL
+              AND COALESCE(prtn.godown_id, pri.godown_id, {$shopGodownId}) = {$godownId}
+              ".($tenantId !== null ? ' AND prtn.tenant_id = '.(int) $tenantId : '')."
+
+            UNION
+            SELECT ps.product_id
+            FROM products_sales ps
+            WHERE ps.deleted_at IS NULL
+              AND COALESCE(ps.godown_id, {$shopGodownId}) = {$godownId}
+              ".($tenantId !== null ? ' AND ps.tenant_id = '.(int) $tenantId : '')."
+
+            UNION
+            SELECT sr.product_id
+            FROM sale_return_products sr
+            WHERE sr.deleted_at IS NULL
+              AND COALESCE(sr.godown_id, {$shopGodownId}) = {$godownId}
+              ".($tenantId !== null ? ' AND sr.tenant_id = '.(int) $tenantId : '')."
+
+            UNION
+            SELECT sti.product_id
+            FROM stock_transfer_items sti
+            JOIN stock_transfers st ON st.id = sti.stock_transfer_id
+            WHERE (st.from_godown_id = {$godownId} OR st.to_godown_id = {$godownId})
+              ".($tenantId !== null ? ' AND st.tenant_id = '.(int) $tenantId : '')."
+
+            UNION
+            SELECT gs.product_id
+            FROM godowns_stocks gs
+            WHERE gs.godown_id = {$godownId}
+         ) moved
+      ");
+
+      $productIds = array_map(function ($row) { return (int) $row->product_id; }, $ids);
+      $products = empty($productIds)
+         ? collect([])
+         : Product::select('id', 'product_name')->whereIn('id', $productIds)->orderBy('id')->get();
+
+      return response()->json(['status' => 'success', 'products' => $products]);
+   }
+
    public function godownStockSummary(Request $request)
    {
       $productId = (int) $request->product_id;

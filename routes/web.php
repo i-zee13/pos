@@ -223,6 +223,7 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/vendor-ledgers',           [TransactionController::class, 'customerLedger'])->name('vendor-ledgers');
     Route::get('/godown-ledger',            [LedgerDetailControlller::class, 'godownLedger'])->name('godown-ledger');
     Route::post('/godown-ledger-list',      [LedgerDetailControlller::class, 'godownLedgerList'])->name('godown-ledger-list');
+    Route::post('/godown-ledger-products',  [LedgerDetailControlller::class, 'godownLedgerProducts'])->name('godown-ledger-products');
     Route::post('/godown-stock-summary',    [LedgerDetailControlller::class, 'godownStockSummary'])->name('godown-stock-summary');
 
     Route::get('/customer-ledgers',         [TransactionController::class, 'customerLedger'])->name('customer-ledgers');
