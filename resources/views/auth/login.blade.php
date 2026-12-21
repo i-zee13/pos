@@ -16,21 +16,15 @@
 
 
   <!-- Libs CSS -->
-  <link rel="stylesheet" href="{{asset('/assets/css/libs.bundle.css')}}">
+  <link rel="stylesheet" href="{{asset('/assets/css/libs.bundle.r2.css')}}">
 
 
   <!-- Theme CSS -->
-  <link rel="stylesheet" href="{{asset('/assets/css/theme.bundle.css')}}" id="stylesheetLight">
-  <link rel="stylesheet" href="{{asset('/assets/css/theme-dark.bundle.css')}}" id="stylesheetDark" disabled="">
+  <link rel="stylesheet" href="{{asset('/assets/css/theme.bundle.r2.css')}}" id="stylesheetLight">
+  <link rel="stylesheet" href="{{asset('/assets/css/theme-dark.bundle.r2.css')}}" id="stylesheetDark" disabled="">
 
-  <style>
-    body {
-      display: none;
-    }
-  </style>
-
-  <!-- Title -->
   <title>POS</title>
+</head>
 
 <body class="d-flex align-items-center bg-auth border-top border-top-2 border-primary" style="display: block; background:#00216d !important; border-top:none !important">
 
@@ -140,11 +134,11 @@
 
 
   <!-- Vendor JS -->
-  <script src="{{asset('/assets/js/vendor.bundle.js')}}"></script>
+  <script src="{{asset('/assets/js/vendor.bundle.r2.js')}}"></script>
 
 
   <!-- Theme JS -->
-  <script src="{{asset('/assets/js/theme.bundle.js')}}"></script>
+  <script src="{{asset('/assets/js/theme.bundle.r2.js')}}"></script>
 
 
 
