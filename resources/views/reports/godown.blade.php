@@ -97,7 +97,7 @@
             </h6>
             <!-- Title -->
             <h1 class="header-title">
-                <h2 class="_head01">Godown<span> Stock</span></h2>
+                <h2 class="_head01">Godown<span> Ledger</span></h2>
             </h1>
         </div>
         <div class="col-auto">
@@ -140,6 +140,13 @@
                             </div>
                         </div>
 
+                        <div class="CL-Product inputmonth"><i class="fa fa-calendar-alt" style="top: 8px"></i>
+                            <input type="date" autocomplete="off" class="form-control start_date" name="start_date">
+                        </div>
+                        <div class="CL-Product inputmonth"><i class="fa fa-calendar-alt" style="top: 8px"></i>
+                            <input type="date" autocomplete="off" class="form-control end_date" name="end_date">
+                        </div>
+
                         <div class="col-auto p-0" style="float:right;">
                         <style>
                             .reset-btn {
@@ -177,8 +184,8 @@
     <div class="col-md-12">
         <div class="card" style="padding: 0px">
             <div class="header m-0">
-                <h2>Godown <span>Stock</span></h2>
-                 <span class="godown-bal-div">Select Godown to View Stock</span>
+                <h2>Godown <span>Ledger</span></h2>
+                 <span class="godown-bal-div">Select Product to View Movements</span>
             </div>
             <div style="min-height: 400px; display: none;" class="loader">
                 <img src="images/loading.gif" width="30px" height="auto" style="position: absolute; left: 50%; top: 45%;">
@@ -186,7 +193,7 @@
             <div class="body teacher_attendance_list">
                 <div class="col-12 pb-10">
                     <div class="no-info">
-                        <div class="m-auto"><strong> Please Select a Godown to View Stock !</strong></div>
+                        <div class="m-auto"><strong> Please Select a Product to View Godown Ledger !</strong></div>
                     </div>
                 </div>
             </div>
@@ -195,5 +202,5 @@
 </div>
 @endsection
 @push('js')
-<script src="{{asset('js/custom/godown_report.js') }}"></script>
+<script src="{{asset('js/custom/godown_report.r2.js') }}"></script>
 @endpush

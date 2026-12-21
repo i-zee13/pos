@@ -23,6 +23,20 @@ class LedgerDetailControlller extends Controller
       return view('reports.godown', compact('products', 'companies', 'godowns', 'ledger_for'));
    }
 
+   public function godownStockSummary(Request $request)
+   {
+      $productId = (int) $request->product_id;
+      $godownId = (int) $request->godown_id;
+      $q = \App\Models\GodownStock::query()->where('product_id', $productId);
+      if ($godownId > 0) {
+          $q->where('godown_id', $godownId);
+      }
+      return response()->json([
+         'status' => 'success',
+         'stock'  => (float) $q->sum('stock'),
+      ]);
+   }
+
    public function godownLedgerList(Request $request)
    {
       $current_date     =  date('Y-m-d');

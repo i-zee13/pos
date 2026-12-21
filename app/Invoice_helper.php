@@ -403,42 +403,195 @@ if (!function_exists('ProductReportList')) {
 if (!function_exists('GodownLedgerList')) {
    function GodownLedgerList($request, $current_date)
    {
-       if (!isset($request->godown_id) || $request->godown_id == '') {
+       if (empty($request->product_id)) {
            return [];
        }
 
-       $query = " 1=1 AND gs.godown_id = " . (int) $request->godown_id;
+       $productId = (int) $request->product_id;
+       $shopGodownId = (int) (\App\Models\Godown::where('type', 'shop')->orderBy('id')->value('id') ?: 0);
+       $tenantPp = tenant_and('pp');
+       $tenantPr = tenant_and('prtn');
+       $tenantPs = tenant_and('ps');
+       $tenantSr = tenant_and('sr');
+       $tenantSt = tenant_and('st');
 
-       if (isset($request->product_id) && $request->product_id != '') {
-           $query .= " AND gs.product_id = " . (int) $request->product_id;
-       }
-       if (isset($request->company_id) && $request->company_id != '') {
-           $query .= " AND gs.company_id = " . (int) $request->company_id;
-       }
+       $rows = DB::select("
+          SELECT * FROM (
+             SELECT
+                pp.id AS p_id,
+                pp.created_at AS transaction_date,
+                pp.product_id,
+                pp.company_id,
+                COALESCE(pp.godown_id, pi.godown_id, {$shopGodownId}) AS godown_id,
+                NULL AS counter_godown_id,
+                pp.qty AS p_qty,
+                1 AS p_status,
+                'Purchase Inv' AS trx_label,
+                pi.invoice_no,
+                pi.id AS invoice_id,
+                'purchase' AS trx_key,
+                IFNULL(c.customer_name, 'NA') AS customer_name
+             FROM products_purchases pp
+             JOIN purchase_invoices pi ON pi.id = pp.purchase_invoice_id
+             LEFT JOIN customers c ON c.id = pi.customer_id
+             WHERE pp.product_id = {$productId}
+               AND pp.deleted_at IS NULL
+               AND pi.deleted_at IS NULL
+               {$tenantPp}
 
-       return DB::select("
-          SELECT
-             gs.id AS p_id,
-             gs.updated_at AS transaction_date,
-             gs.stock AS p_qty,
-             gs.stock AS p_balance,
-             1 AS p_status,
-             pr.product_name,
-             pr.id AS product_id,
-             co.company_name,
-             co.id AS company_id,
-             g.name AS godown_name,
-             g.id AS godown_id,
-             g.type AS godown_type,
-             'Stock Balance' AS customer_name,
-             'Current Stock' AS invoice_no,
-             'Stock' AS transaction_type
-          FROM godowns_stocks as gs
-          JOIN products pr ON pr.id = gs.product_id
-          JOIN companies co ON co.id = gs.company_id
-          JOIN godowns g ON g.id = gs.godown_id
-          WHERE $query AND gs.stock > 0
-          ORDER BY pr.product_name ASC, co.company_name ASC
+             UNION ALL
+
+             SELECT
+                prtn.id AS p_id,
+                prtn.created_at AS transaction_date,
+                prtn.product_id,
+                prtn.company_id,
+                COALESCE(prtn.godown_id, pri.godown_id, {$shopGodownId}) AS godown_id,
+                NULL AS counter_godown_id,
+                prtn.qty AS p_qty,
+                2 AS p_status,
+                'Purchase Return' AS trx_label,
+                pri.invoice_no,
+                pri.id AS invoice_id,
+                'purchase_return' AS trx_key,
+                IFNULL(c.customer_name, 'NA') AS customer_name
+             FROM products_returns prtn
+             JOIN purchase_return_invoices pri ON pri.id = prtn.purchase_return_invoice_id
+             LEFT JOIN customers c ON c.id = pri.customer_id
+             WHERE prtn.product_id = {$productId}
+               AND prtn.deleted_at IS NULL
+               AND pri.deleted_at IS NULL
+               {$tenantPr}
+
+             UNION ALL
+
+             SELECT
+                ps.id AS p_id,
+                ps.created_at AS transaction_date,
+                ps.product_id,
+                ps.company_id,
+                COALESCE(ps.godown_id, {$shopGodownId}) AS godown_id,
+                NULL AS counter_godown_id,
+                ps.qty AS p_qty,
+                2 AS p_status,
+                'Sale Inv' AS trx_label,
+                ps.invoice_no,
+                ps.sale_invoice_id AS invoice_id,
+                'sale' AS trx_key,
+                'Shop Sale' AS customer_name
+             FROM products_sales ps
+             WHERE ps.product_id = {$productId}
+               AND ps.deleted_at IS NULL
+               {$tenantPs}
+
+             UNION ALL
+
+             SELECT
+                sr.id AS p_id,
+                sr.created_at AS transaction_date,
+                sr.product_id,
+                sr.company_id,
+                COALESCE(sr.godown_id, {$shopGodownId}) AS godown_id,
+                NULL AS counter_godown_id,
+                sr.qty AS p_qty,
+                1 AS p_status,
+                'Sale Return' AS trx_label,
+                sr.invoice_no,
+                sr.sale_return_invoice_id AS invoice_id,
+                'sale_return' AS trx_key,
+                'Shop Sale Return' AS customer_name
+             FROM sale_return_products sr
+             WHERE sr.product_id = {$productId}
+               AND sr.deleted_at IS NULL
+               {$tenantSr}
+
+             UNION ALL
+
+             SELECT
+                sti.id AS p_id,
+                COALESCE(st.created_at, st.transfer_date) AS transaction_date,
+                sti.product_id,
+                pr.company_id,
+                st.from_godown_id AS godown_id,
+                st.to_godown_id AS counter_godown_id,
+                sti.qty AS p_qty,
+                2 AS p_status,
+                'Transfer Out' AS trx_label,
+                CONCAT('TR-', st.id) AS invoice_no,
+                st.id AS invoice_id,
+                'transfer' AS trx_key,
+                CONCAT('To ', IFNULL(tg.name, st.to_godown_id)) AS customer_name
+             FROM stock_transfer_items sti
+             JOIN stock_transfers st ON st.id = sti.stock_transfer_id
+             JOIN products pr ON pr.id = sti.product_id
+             LEFT JOIN godowns tg ON tg.id = st.to_godown_id
+             WHERE sti.product_id = {$productId}
+               {$tenantSt}
+
+             UNION ALL
+
+             SELECT
+                sti.id AS p_id,
+                COALESCE(st.created_at, st.transfer_date) AS transaction_date,
+                sti.product_id,
+                pr.company_id,
+                st.to_godown_id AS godown_id,
+                st.from_godown_id AS counter_godown_id,
+                sti.qty AS p_qty,
+                1 AS p_status,
+                'Transfer In' AS trx_label,
+                CONCAT('TR-', st.id) AS invoice_no,
+                st.id AS invoice_id,
+                'transfer' AS trx_key,
+                CONCAT('From ', IFNULL(fg.name, st.from_godown_id)) AS customer_name
+             FROM stock_transfer_items sti
+             JOIN stock_transfers st ON st.id = sti.stock_transfer_id
+             JOIN products pr ON pr.id = sti.product_id
+             LEFT JOIN godowns fg ON fg.id = st.from_godown_id
+             WHERE sti.product_id = {$productId}
+               {$tenantSt}
+          ) movements
+          ORDER BY transaction_date ASC, p_id ASC, p_status ASC
        ");
+
+       $godownNames = DB::table('godowns')->pluck('name', 'id');
+       $productName = DB::table('products')->where('id', $productId)->value('product_name');
+       $balances = [];
+       $out = [];
+
+       $start = !empty($request->start_date) ? $request->start_date : null;
+       $end = !empty($request->end_date) ? $request->end_date : null;
+       $godownFilter = !empty($request->godown_id) ? (int) $request->godown_id : null;
+
+       foreach ($rows as $row) {
+           $gid = (int) $row->godown_id;
+           if (!isset($balances[$gid])) {
+               $balances[$gid] = 0;
+           }
+           $qty = (float) $row->p_qty;
+           if ((int) $row->p_status === 1) {
+               $balances[$gid] += $qty;
+           } else {
+               $balances[$gid] -= $qty;
+           }
+
+           $row->p_balance = round($balances[$gid], 2);
+           $row->godown_name = $godownNames[$gid] ?? ('Godown '.$gid);
+           $row->product_name = $productName;
+           $row->counter_godown_name = $row->counter_godown_id
+               ? ($godownNames[$row->counter_godown_id] ?? '')
+               : '';
+
+           $day = substr((string) $row->transaction_date, 0, 10);
+           if ($start && $end && ($day < $start || $day > $end)) {
+               continue;
+           }
+           if ($godownFilter && $gid !== $godownFilter) {
+               continue;
+           }
+           $out[] = $row;
+       }
+
+       return $out;
    }
 }
