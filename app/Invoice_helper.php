@@ -426,11 +426,11 @@ if (!function_exists('GodownLedgerList')) {
                 NULL AS counter_godown_id,
                 pp.qty AS p_qty,
                 1 AS p_status,
-                'Purchase Inv' AS trx_label,
-                pi.invoice_no,
+                CONVERT('Purchase Inv' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_label,
+                CONVERT(pi.invoice_no USING utf8mb4) COLLATE utf8mb4_unicode_ci AS invoice_no,
                 pi.id AS invoice_id,
-                'purchase' AS trx_key,
-                IFNULL(c.customer_name, 'NA') AS customer_name
+                CONVERT('purchase' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_key,
+                CONVERT(IFNULL(c.customer_name, 'NA') USING utf8mb4) COLLATE utf8mb4_unicode_ci AS customer_name
              FROM products_purchases pp
              JOIN purchase_invoices pi ON pi.id = pp.purchase_invoice_id
              LEFT JOIN customers c ON c.id = pi.customer_id
@@ -450,11 +450,11 @@ if (!function_exists('GodownLedgerList')) {
                 NULL AS counter_godown_id,
                 prtn.qty AS p_qty,
                 2 AS p_status,
-                'Purchase Return' AS trx_label,
-                pri.invoice_no,
+                CONVERT('Purchase Return' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_label,
+                CONVERT(pri.invoice_no USING utf8mb4) COLLATE utf8mb4_unicode_ci AS invoice_no,
                 pri.id AS invoice_id,
-                'purchase_return' AS trx_key,
-                IFNULL(c.customer_name, 'NA') AS customer_name
+                CONVERT('purchase_return' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_key,
+                CONVERT(IFNULL(c.customer_name, 'NA') USING utf8mb4) COLLATE utf8mb4_unicode_ci AS customer_name
              FROM products_returns prtn
              JOIN purchase_return_invoices pri ON pri.id = prtn.purchase_return_invoice_id
              LEFT JOIN customers c ON c.id = pri.customer_id
@@ -474,11 +474,11 @@ if (!function_exists('GodownLedgerList')) {
                 NULL AS counter_godown_id,
                 ps.qty AS p_qty,
                 2 AS p_status,
-                'Sale Inv' AS trx_label,
-                ps.invoice_no,
+                CONVERT('Sale Inv' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_label,
+                CONVERT(ps.invoice_no USING utf8mb4) COLLATE utf8mb4_unicode_ci AS invoice_no,
                 ps.sale_invoice_id AS invoice_id,
-                'sale' AS trx_key,
-                'Shop Sale' AS customer_name
+                CONVERT('sale' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_key,
+                CONVERT('Shop Sale' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS customer_name
              FROM products_sales ps
              WHERE ps.product_id = {$productId}
                AND ps.deleted_at IS NULL
@@ -495,11 +495,11 @@ if (!function_exists('GodownLedgerList')) {
                 NULL AS counter_godown_id,
                 sr.qty AS p_qty,
                 1 AS p_status,
-                'Sale Return' AS trx_label,
-                sr.invoice_no,
+                CONVERT('Sale Return' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_label,
+                CONVERT(sr.invoice_no USING utf8mb4) COLLATE utf8mb4_unicode_ci AS invoice_no,
                 sr.sale_return_invoice_id AS invoice_id,
-                'sale_return' AS trx_key,
-                'Shop Sale Return' AS customer_name
+                CONVERT('sale_return' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_key,
+                CONVERT('Shop Sale Return' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS customer_name
              FROM sale_return_products sr
              WHERE sr.product_id = {$productId}
                AND sr.deleted_at IS NULL
@@ -516,11 +516,11 @@ if (!function_exists('GodownLedgerList')) {
                 st.to_godown_id AS counter_godown_id,
                 sti.qty AS p_qty,
                 2 AS p_status,
-                'Transfer Out' AS trx_label,
-                CONCAT('TR-', st.id) AS invoice_no,
+                CONVERT('Transfer Out' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_label,
+                CONVERT(CONCAT('TR-', st.id) USING utf8mb4) COLLATE utf8mb4_unicode_ci AS invoice_no,
                 st.id AS invoice_id,
-                'transfer' AS trx_key,
-                CONCAT('To ', IFNULL(tg.name, st.to_godown_id)) AS customer_name
+                CONVERT('transfer' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_key,
+                CONVERT(CONCAT('To ', IFNULL(tg.name, st.to_godown_id)) USING utf8mb4) COLLATE utf8mb4_unicode_ci AS customer_name
              FROM stock_transfer_items sti
              JOIN stock_transfers st ON st.id = sti.stock_transfer_id
              JOIN products pr ON pr.id = sti.product_id
@@ -539,11 +539,11 @@ if (!function_exists('GodownLedgerList')) {
                 st.from_godown_id AS counter_godown_id,
                 sti.qty AS p_qty,
                 1 AS p_status,
-                'Transfer In' AS trx_label,
-                CONCAT('TR-', st.id) AS invoice_no,
+                CONVERT('Transfer In' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_label,
+                CONVERT(CONCAT('TR-', st.id) USING utf8mb4) COLLATE utf8mb4_unicode_ci AS invoice_no,
                 st.id AS invoice_id,
-                'transfer' AS trx_key,
-                CONCAT('From ', IFNULL(fg.name, st.from_godown_id)) AS customer_name
+                CONVERT('transfer' USING utf8mb4) COLLATE utf8mb4_unicode_ci AS trx_key,
+                CONVERT(CONCAT('From ', IFNULL(fg.name, st.from_godown_id)) USING utf8mb4) COLLATE utf8mb4_unicode_ci AS customer_name
              FROM stock_transfer_items sti
              JOIN stock_transfers st ON st.id = sti.stock_transfer_id
              JOIN products pr ON pr.id = sti.product_id
